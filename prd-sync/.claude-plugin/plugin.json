@@ -1,6 +1,14 @@
 {
   "name": "prd-sync",
-  "version": "0.1.0",
-  "description": "Mantem uma copia do PRD do projeto em um diretorio escolhido pelo usuario: /prd-sync set <dir> e a copia acompanha cada Write/Edit",
-  "author": { "name": "Adalink" }
+  "version": "0.2.0",
+  "description": "Mantem uma copia do PRD do projeto (prd-<projeto>.md) num diretorio padrao da empresa ou escolhido pelo usuario; a copia acompanha cada Write/Edit",
+  "author": { "name": "Adalink" },
+  "userConfig": {
+    "defaultDir": {
+      "type": "string",
+      "title": "Diretorio padrao",
+      "description": "Para onde vao os PRDs de todos os projetos, como prd-<pasta-do-projeto>.md. Aceita ~ (pasta do usuario), ex.: ~/Documents/projetos. Vazio: so copia depois de /prd-sync set",
+      "default": ""
+    }
+  }
 }

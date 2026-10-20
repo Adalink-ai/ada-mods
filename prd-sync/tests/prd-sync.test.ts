@@ -1,17 +1,22 @@
-import { expect, test } from 'claude-code/testing'
+import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { destinationFor, isPrd, relativeTo } from '../hooks/register'
+import { destinationFor, expandHome, isPrd, relativeTo, slugName, slugify } from '../hooks/register'
 
-const ROOT = '/repo'
+const ROOT = '/repo/my-project'
+const COMPANY = { options: { defaultDir: '~/Documents/projects' } }
 
-// O mundo abaixo do plugin: um disco em memoria, o store, a raiz do projeto e a propria ferramenta.
-const world = (on: On, opts: { files?: Record<string, string>; store?: Record<string, unknown>; failWrite?: boolean } = {}) => {
+// O mundo abaixo do plugin: um disco em memoria, o store, o HOME, a raiz do projeto e a propria ferramenta.
+const world = (
+  on: On,
+  opts: { files?: Record<string, string>; store?: Record<string, unknown>; failWrite?: boolean; home?: string; env?: Record<string, string> } = {},
+) => {
   const files: Record<string, string> = { ...(opts.files ?? {}) }
   const store: Record<string, unknown> = { ...(opts.store ?? {}) }
   const writes: string[] = []
   const toasts: string[] = []
   const ran: string[] = []
+  mock.env(on, { ...(opts.home === '' ? {} : { HOME: opts.home ?? '/Users/ana' }), ...(opts.env ?? {}) })
   on('fs.read', (_$, e) => {
     const text = files[e.path]
     if (text === undefined) throw new Error(`ENOENT ${e.path}`)
@@ -38,6 +43,10 @@ const world = (on: On, opts: { files?: Record<string, string>; store?: Record<st
     store[e.key] = JSON.parse(JSON.stringify(e.value))
     return { value: undefined } as never
   })
+  on('store.delete', (_$, e) => {
+    delete store[e.key]
+    return { value: undefined } as never
+  })
   on('session.root', () => ({ value: ROOT }) as never)
   on('command.register', (_$, e) => ({ value: { command: e.name } }) as never)
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
@@ -61,6 +70,7 @@ const run = async ($: any, args: string) => (await $.command.run({ command: 'prd
 const write = ($: any, file_path: string, content: string) => $.tool.call({ tool: 'Write', file_path, content })
 const edit = ($: any, file_path: string, old_string: string, new_string: string) =>
   $.tool.call({ tool: 'Edit', file_path, old_string, new_string })
+const start = ($: any) => $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true } as never)
 
 test('reconhece PRDs pelo nome e pela pasta', () => {
   for (const p of ['/r/PRD.md', '/r/prd.md', '/r/docs/PRD-checkout.md', '/r/PRD_v2.txt', '/r/docs/prd/escopo.md', '/r/prds/a.mdx'])
@@ -69,75 +79,116 @@ test('reconhece PRDs pelo nome e pela pasta', () => {
     expect(isPrd(p)).toBe(false)
 })
 
-test('monta o destino no estilo do caminho dado (Windows e Unix)', () => {
-  expect(destinationFor('C:\\Users\\eu\\Documents\\proj', ['docs', 'PRD.md'])).toBe('C:\\Users\\eu\\Documents\\proj\\docs\\PRD.md')
-  expect(destinationFor('/Users/eu/Docs/proj/', ['PRD.md'])).toBe('/Users/eu/Docs/proj/PRD.md')
+test('nome no destino leva o slug da pasta do projeto', () => {
+  expect(slugify('Meu Projeto (v2) São Paulo')).toBe('meu-projeto-v2-sao-paulo')
+  expect(slugName(ROOT, `${ROOT}/PRD.md`)).toBe('prd-my-project.md')
+  expect(slugName(ROOT, `${ROOT}/docs/PRD-Checkout.md`)).toBe('prd-my-project-checkout.md')
+  expect(slugName(ROOT, `${ROOT}/PRD_v2.TXT`)).toBe('prd-my-project-v2.txt')
+  expect(slugName(ROOT, `${ROOT}/docs/prd/api/Escopo Inicial.md`)).toBe('prd-my-project-api-escopo-inicial.md')
+  expect(slugName('C:\\code\\Loja Virtual', 'c:\\code\\loja virtual\\PRD.md')).toBe('prd-loja-virtual.md')
+})
+
+test('caminhos: ~ e variaveis de pasta do usuario, Windows e Unix', () => {
+  expect(expandHome('~/Documents/projects', '/Users/ana')).toBe('/Users/ana/Documents/projects')
+  expect(expandHome('%USERPROFILE%\\Documents\\projetos', 'C:\\Users\\ana')).toBe('C:\\Users\\ana\\Documents\\projetos')
+  expect(expandHome('$HOME/docs', '/home/ana/')).toBe('/home/ana/docs')
+  expect(expandHome('/srv/~x', '/Users/ana')).toBe('/srv/~x')
+  expect(destinationFor('C:\\Users\\ana\\Documents\\projetos\\', 'prd-x.md')).toBe('C:\\Users\\ana\\Documents\\projetos\\prd-x.md')
   expect(relativeTo('C:\\code\\app', 'c:\\Code\\APP\\docs\\PRD.md')).toEqual(['docs', 'PRD.md'])
-  expect(relativeTo('/repo', '/outro/PRD.md')).toEqual(['PRD.md'])
 })
 
-test('set grava o destino por projeto e ja copia os PRDs existentes', async ($, on) => {
-  const w = world(on, { files: { '/repo/PRD.md': '# v1', '/repo/docs/prd/escopo.md': 'escopo', '/repo/README.md': 'x' } })
-  const text = await run($, 'set "/Users/eu/Documents/meu-projeto"')
-  expect(text).toContain('2 de 2')
-  expect(w.store.targets).toEqual({ '/repo': '/Users/eu/Documents/meu-projeto' })
-  expect(w.files['/Users/eu/Documents/meu-projeto/PRD.md']).toBe('# v1')
-  expect(w.files['/Users/eu/Documents/meu-projeto/docs/prd/escopo.md']).toBe('escopo')
-  expect(w.files['/Users/eu/Documents/meu-projeto/README.md']).toBeUndefined()
+test('com o padrao da empresa, copia sem setup nenhum do usuario', COMPANY, async ($, on) => {
+  const w = world(on, { files: { [`${ROOT}/PRD.md`]: '# v1', [`${ROOT}/docs/prd/escopo.md`]: 'escopo', [`${ROOT}/README.md`]: 'x' } })
+  await start($)
+  expect(w.files['/Users/ana/Documents/projects/prd-my-project.md']).toBe('# v1')
+  expect(w.files['/Users/ana/Documents/projects/prd-my-project-escopo.md']).toBe('escopo')
+  expect(w.writes.length).toBe(2)
+  expect(w.toasts[0]).toContain('2 PRD(s)')
 })
 
-test('set recusa caminho relativo e a propria pasta do projeto', async ($, on) => {
+test('PRD_SYNC_DEFAULT_DIR (env das managed settings) vale como padrao da empresa e vence a opcao', COMPANY, async ($, on) => {
+  const w = world(on, { env: { PRD_SYNC_DEFAULT_DIR: '~/Empresa/prds' } })
+  await write($, `${ROOT}/PRD.md`, 'x')
+  expect(w.writes).toEqual(['/Users/ana/Empresa/prds/prd-my-project.md'])
+  expect(await run($, 'status')).toContain('padrao da empresa')
+})
+
+test('Write e Edit num PRD atualizam a copia; outros arquivos nao', COMPANY, async ($, on) => {
   const w = world(on)
-  expect(await run($, 'set documentos/proj')).toContain('caminho absoluto')
-  expect(await run($, 'set /repo/')).toContain('fora da pasta do projeto')
-  expect(w.store.targets).toBeUndefined()
-})
-
-test('Write e Edit num PRD atualizam a copia; outros arquivos nao', async ($, on) => {
-  const w = world(on, { store: { targets: { '/repo': '/dest' } } })
-  await write($, '/repo/PRD.md', '# Objetivo\nv1')
-  expect(w.files['/dest/PRD.md']).toBe('# Objetivo\nv1')
-  await edit($, '/repo/PRD.md', 'v1', 'v2')
-  expect(w.files['/dest/PRD.md']).toBe('# Objetivo\nv2')
-  await write($, '/repo/src/app.ts', 'x')
-  expect(w.writes).toEqual(['/dest/PRD.md', '/dest/PRD.md'])
+  await write($, `${ROOT}/PRD.md`, '# Objetivo\nv1')
+  await edit($, `${ROOT}/PRD.md`, 'v1', 'v2')
+  await write($, `${ROOT}/src/app.ts`, 'x')
+  expect(w.files['/Users/ana/Documents/projects/prd-my-project.md']).toBe('# Objetivo\nv2')
+  expect(w.writes).toEqual(['/Users/ana/Documents/projects/prd-my-project.md', '/Users/ana/Documents/projects/prd-my-project.md'])
   expect(w.ran).toEqual(['Write', 'Edit', 'Write'])
 })
 
-test('sem destino definido nada e copiado', async ($, on) => {
-  const w = world(on)
-  await write($, '/repo/PRD.md', 'x')
+test('set sem --projeto troca o diretorio do usuario para todos os projetos', COMPANY, async ($, on) => {
+  const w = world(on, { files: { [`${ROOT}/PRD.md`]: 'a' } })
+  const text = await run($, 'set "~/Meus PRDs"')
+  expect(w.store.userDir).toBe('/Users/ana/Meus PRDs')
+  expect(text).toContain('todos os seus projetos')
+  expect(w.files['/Users/ana/Meus PRDs/prd-my-project.md']).toBe('a')
+  expect(await run($, 'status')).toContain('definido por voce')
+})
+
+test('set --projeto vale so para este projeto e vence o do usuario', COMPANY, async ($, on) => {
+  const w = world(on, { store: { userDir: '/u' } })
+  await run($, 'set /especial --projeto')
+  expect(w.store.targets).toEqual({ [ROOT]: '/especial' })
+  await write($, `${ROOT}/PRD.md`, 'x')
+  expect(w.writes).toEqual(['/especial/prd-my-project.md'])
+})
+
+test('unset volta para o nivel de cima: projeto -> usuario -> empresa', COMPANY, async ($, on) => {
+  const w = world(on, { store: { userDir: '/u', targets: { [ROOT]: '/p', '/outro': '/x' } } })
+  expect(await run($, 'unset --projeto')).toContain('`/u`')
+  expect(w.store.targets).toEqual({ '/outro': '/x' })
+  expect(await run($, 'unset')).toContain('padrao da empresa')
+  expect(w.store.userDir).toBeUndefined()
+})
+
+test('sem padrao da empresa e sem set, nada e copiado', async ($, on) => {
+  const w = world(on, { files: { [`${ROOT}/PRD.md`]: 'x' } })
+  await start($)
+  await write($, `${ROOT}/PRD.md`, 'y')
+  expect(w.writes).toEqual([])
+  expect(await run($, 'status')).toContain('nenhum destino')
+})
+
+test('padrao com ~ e sem HOME/USERPROFILE nao e usado', COMPANY, async ($, on) => {
+  const w = world(on, { home: '', files: { [`${ROOT}/PRD.md`]: 'x' } })
+  await start($)
   expect(w.writes).toEqual([])
 })
 
-test('falha ao copiar avisa e nao muda o resultado da ferramenta', async ($, on) => {
-  const w = world(on, { store: { targets: { '/repo': '/dest' } }, failWrite: true })
-  const r = await write($, '/repo/PRD.md', 'x')
+test('set recusa caminho relativo e destino dentro do projeto', async ($, on) => {
+  const w = world(on)
+  expect(await run($, 'set documentos/proj')).toContain('caminho absoluto')
+  expect(await run($, `set ${ROOT}/docs`)).toContain('fora da pasta do projeto')
+  expect(w.store.userDir).toBeUndefined()
+})
+
+test('falha ao copiar avisa e nao muda o resultado da ferramenta', COMPANY, async ($, on) => {
+  const w = world(on, { failWrite: true })
+  const r = await write($, `${ROOT}/PRD.md`, 'x')
   expect(r.deny).toBeUndefined()
   expect(w.ran).toEqual(['Write'])
   expect(w.toasts[0]).toContain('nao consegui copiar')
 })
 
-test('inicio de sessao sincroniza PRDs alterados fora do Claude e so reescreve o que mudou', async ($, on) => {
+test('so reescreve o que mudou e ignora node_modules e pastas ocultas', COMPANY, async ($, on) => {
+  const D = '/Users/ana/Documents/projects'
   const w = world(on, {
-    store: { targets: { '/repo': '/dest' } },
-    files: { '/repo/PRD.md': 'novo', '/dest/PRD.md': 'velho', '/repo/prd/a.md': 'igual', '/dest/prd/a.md': 'igual' },
+    files: {
+      [`${ROOT}/PRD.md`]: 'novo',
+      [`${D}/prd-my-project.md`]: 'velho',
+      [`${ROOT}/prd/a.md`]: 'igual',
+      [`${D}/prd-my-project-a.md`]: 'igual',
+      [`${ROOT}/node_modules/x/PRD.md`]: 'n',
+      [`${ROOT}/.git/PRD.md`]: 'g',
+    },
   })
-  await $.session.start({ cwd: ROOT, surface: 'terminal', isInteractive: true } as never)
-  expect(w.writes).toEqual(['/dest/PRD.md'])
-  expect(w.toasts[0]).toContain('1 PRD(s)')
-})
-
-test('ignora node_modules e pastas ocultas na varredura', async ($, on) => {
-  const w = world(on, { files: { '/repo/node_modules/x/PRD.md': 'n', '/repo/.git/PRD.md': 'g', '/repo/PRD.md': 'ok' } })
-  await run($, 'set /dest')
-  expect(w.writes).toEqual(['/dest/PRD.md'])
-})
-
-test('unset desliga so o projeto atual e status lista os PRDs', async ($, on) => {
-  const w = world(on, { store: { targets: { '/repo': '/dest', '/outro': '/x' } }, files: { '/repo/PRD.md': 'a' } })
-  expect(await run($, 'status')).toContain('- PRD.md')
-  await run($, 'unset')
-  expect(w.store.targets).toEqual({ '/outro': '/x' })
-  expect(await run($, 'status')).toContain('nenhum destino')
+  await start($)
+  expect(w.writes).toEqual([`${D}/prd-my-project.md`])
 })
