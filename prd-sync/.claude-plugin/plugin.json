@@ -1,0 +1,6 @@
+{
+  "name": "prd-sync",
+  "version": "0.1.0",
+  "description": "Mantem uma copia do PRD do projeto em um diretorio escolhido pelo usuario: /prd-sync set <dir> e a copia acompanha cada Write/Edit",
+  "author": { "name": "Adalink" }
+}
