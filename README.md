@@ -7,7 +7,7 @@ Mods do [Claude Code](https://claude.com/claude-code) mantidos pela Adalink. Est
 | [`model-router`](./model-router) | Classifica cada prompt e roteia o turno para Haiku, Sonnet ou Opus. `/router` fixa um modelo. |
 | [`adaflow-guard`](./adaflow-guard) | Guardrail que impede vazar o app token do Adaflow para o browser, o código-fonte ou o transcript. |
 | [`adaflow-governance`](./adaflow-governance) | Registra a atividade do Claude Code na trilha de auditoria do Adaflow (só metadados). `/adaflow login` conecta pelo navegador. |
-| [`prd-sync`](./prd-sync) | Mantém uma cópia do PRD do projeto num diretório escolhido pelo usuário. `/prd-sync set <dir>` define o destino. |
+| [`prd-sync`](./prd-sync) | Mantém uma cópia do PRD de cada projeto como `prd-<projeto>.md` num diretório padrão definido pelo admin; `/prd-sync set <dir>` troca o destino. |
 
 ## Instalar
 

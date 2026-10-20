@@ -23,7 +23,7 @@
     {
       "name": "prd-sync",
       "source": "./prd-sync",
-      "description": "Espelha o PRD do projeto em um diretorio escolhido pelo usuario: /prd-sync set <dir>; a copia acompanha cada Write/Edit"
+      "description": "Espelha o PRD de cada projeto como prd-<projeto>.md num diretorio padrao da empresa (defaultDir) ou do usuario (/prd-sync set)"
     }
   ]
 }
