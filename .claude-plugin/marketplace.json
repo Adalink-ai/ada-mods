@@ -19,6 +19,11 @@
       "name": "adaflow-governance",
       "source": "./adaflow-governance",
       "description": "Trilha de auditoria do Claude Code no Adaflow: /adaflow login (device flow) e envio em lote so de metadados"
+    },
+    {
+      "name": "prd-sync",
+      "source": "./prd-sync",
+      "description": "Espelha o PRD do projeto em um diretorio escolhido pelo usuario: /prd-sync set <dir>; a copia acompanha cada Write/Edit"
     }
   ]
 }
