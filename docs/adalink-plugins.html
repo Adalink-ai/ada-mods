@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Adalink Plugins</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Os mods da Adalink para o Claude Code: o que cada um faz, como instalar e o que sai da sua máquina.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: faixa navy de capa (marca Adalink) e, abaixo, indice fixo a esquerda + coluna de leitura; uma coluna no celular. */
+:root {
+  --bg: #F6F5FB;
+  --surface: #FFFFFF;
+  --ink: #15163A;
+  --muted: #5B5C7E;
+  --line: #E2E0EF;
+  --accent: #A21CAF;
+  --accent-soft: #F7E8FA;
+  --code-bg: #F0EEF8;
+  --navy: #0B1030;
+  --navy-ink: #F2F1FB;
+  --navy-muted: #B4B3D6;
+  --glow: #D946EF;
+  --ok: #15803D;
+  --ok-soft: #E6F4EA;
+  --warn: #B45309;
+  --warn-soft: #FDF1E3;
+  --font-display: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.1875rem;
+  --step-2: 1.5rem;
+  --step-3: 2rem;
+  --step-4: clamp(2.125rem, 5vw, 3.25rem);
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B0D22; --surface: #13163A; --ink: #ECEBF8; --muted: #A4A3C6; --line: #272A55;
+    --accent: #E879F9; --accent-soft: #2B1640; --code-bg: #191C45;
+    --navy: #070920; --navy-ink: #F2F1FB; --navy-muted: #A9A8CF; --glow: #D946EF;
+    --ok: #4ADE80; --ok-soft: #12301F; --warn: #FBBF24; --warn-soft: #33260F;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0B0D22; --surface: #13163A; --ink: #ECEBF8; --muted: #A4A3C6; --line: #272A55;
+  --accent: #E879F9; --accent-soft: #2B1640; --code-bg: #191C45;
+  --navy: #070920; --navy-ink: #F2F1FB; --navy-muted: #A9A8CF; --glow: #D946EF;
+  --ok: #4ADE80; --ok-soft: #12301F; --warn: #FBBF24; --warn-soft: #33260F;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--step-0);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+h1, h2, h3, h4 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; margin: 0; }
+p { margin: 0; }
+code, pre, kbd { font-family: var(--font-mono); font-size: 0.875em; }
+:not(pre) > code { background: var(--code-bg); padding: 0.1em 0.4em; border-radius: 5px; overflow-wrap: anywhere; }
+
+/* Capa */
+.cover {
+  background:
+    radial-gradient(60% 120% at 92% 0%, color-mix(in srgb, var(--glow) 32%, transparent) 0%, transparent 60%),
+    radial-gradient(40% 90% at 70% 110%, color-mix(in srgb, #7C3AED 30%, transparent) 0%, transparent 65%),
+    var(--navy);
+  color: var(--navy-ink);
+}
+.cover .wrap { padding-block: 56px 48px; display: grid; gap: 20px; }
+.eyebrow {
+  font-size: var(--step--1); font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--navy-muted);
+}
+.eyebrow b { color: var(--glow); font-weight: 700; }
+.cover h1 { font-size: var(--step-4); font-weight: 800; letter-spacing: -0.02em; max-width: 18ch; }
+.cover h1 em { font-style: normal; color: var(--glow); }
+.cover .lead { font-size: var(--step-1); color: var(--navy-muted); max-width: 62ch; }
+.cover .lead strong { color: var(--navy-ink); font-weight: 600; }
+.cover-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 8px; }
+.btn {
+  appearance: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer;
+  font: 600 var(--step--1)/1 var(--font-body); padding: 12px 16px; text-decoration: none;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.btn-primary { background: var(--glow); color: #1A0420; }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-ghost { background: transparent; color: var(--navy-ink); border-color: color-mix(in srgb, var(--navy-ink) 30%, transparent); }
+.btn-ghost:hover { border-color: var(--navy-ink); }
+.export-status { font-size: var(--step--1); color: var(--navy-muted); min-height: 1.4em; }
+.cover-meta { display: flex; flex-wrap: wrap; gap: 8px 24px; font-size: var(--step--1); color: var(--navy-muted); border-top: 1px solid color-mix(in srgb, var(--navy-ink) 14%, transparent); padding-top: 16px; margin-top: 8px; }
+.cover-meta span b { color: var(--navy-ink); font-weight: 600; }
+.export-box { display: grid; gap: 8px; }
+.export-box textarea {
+  width: 100%; height: 140px; font: 12px/1.4 var(--font-mono); border-radius: 8px;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--line); padding: 8px;
+}
+
+/* Corpo: indice + conteudo */
+.layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; padding-block: 48px 72px; }
+.toc { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; display: grid; gap: 4px; font-size: var(--step--1); }
+.toc .toc-label { font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.toc a { color: var(--ink); text-decoration: none; padding: 6px 10px; border-radius: 6px; border-left: 2px solid transparent; }
+.toc a:hover { background: var(--accent-soft); }
+.toc .toc-mod { font-family: var(--font-mono); font-size: 0.78rem; }
+.toc hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 8px 0; }
+main { display: grid; gap: 64px; min-width: 0; }
+section { display: grid; gap: 20px; min-width: 0; scroll-margin-top: 24px; }
+.section-head { display: grid; gap: 8px; }
+.section-head .kicker { font-size: var(--step--1); font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
+section h2 { font-size: var(--step-3); font-weight: 800; letter-spacing: -0.015em; }
+section h3 { font-size: var(--step-1); font-weight: 700; }
+.prose { display: grid; gap: 12px; max-width: 68ch; }
+.prose p, .prose li { color: var(--ink); }
+.muted { color: var(--muted); }
+ul.clean { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+
+/* Tabelas */
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9375rem; }
+th, td { text-align: left; vertical-align: top; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+th { font-size: var(--step--1); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); background: color-mix(in srgb, var(--code-bg) 60%, var(--surface)); white-space: nowrap; }
+td code { white-space: nowrap; }
+.overview td:first-child a { font-family: var(--font-mono); font-weight: 500; white-space: nowrap; }
+
+/* Selos do que sai da maquina */
+.pill { display: inline-block; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.02em; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+.pill-ok { background: var(--ok-soft); color: var(--ok); }
+.pill-warn { background: var(--warn-soft); color: var(--warn); }
+.pill-info { background: var(--accent-soft); color: var(--accent); }
+
+/* Blocos de codigo */
+pre {
+  margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px 16px; overflow-x: auto; line-height: 1.55; color: var(--ink);
+}
+pre .c { color: var(--muted); }
+.code-label { font-size: var(--step--1); font-weight: 600; color: var(--muted); margin-bottom: -12px; }
+
+/* Caminhos de instalacao */
+.paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.path { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.path h3 { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.path .who { font-size: var(--step--1); font-weight: 600; color: var(--muted); }
+.note { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 14px; border-radius: 0 8px 8px 0; font-size: 0.9375rem; display: grid; gap: 4px; }
+.note strong { color: var(--ink); }
+
+/* Ficha de cada mod */
+.mod { border-top: 1px solid var(--line); padding-top: 40px; }
+.mod-head { display: grid; gap: 10px; }
+.mod-name { font-family: var(--font-mono); font-size: var(--step-2); font-weight: 500; letter-spacing: -0.01em; }
+.mod-tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: var(--step--1); color: var(--muted); }
+.mod-tags .ver { font-family: var(--font-mono); }
+.mod-tagline { font-size: var(--step-1); max-width: 60ch; }
+.grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.grid-2 > * { min-width: 0; display: grid; gap: 10px; align-content: start; }
+.status-sample { font-family: var(--font-mono); font-size: 0.875rem; background: var(--navy); color: var(--navy-ink); border-radius: 8px; padding: 10px 14px; overflow-x: auto; white-space: nowrap; }
+.status-sample b { color: var(--glow); font-weight: 500; }
+
+footer { border-top: 1px solid var(--line); }
+footer .wrap { padding-block: 28px 40px; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; font-size: var(--step--1); color: var(--muted); }
+
+@media (max-width: 860px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 32px; padding-block: 32px 56px; }
+  .toc { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .toc .toc-label, .toc hr { grid-column: 1 / -1; }
+  .paths, .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .cover .wrap { padding-block: 40px 32px; }
+}
+</style>
+</head>
+<body>
+<header class="cover">
+  <div class="wrap">
+    <p class="eyebrow"><b>Adalink</b> · ada-mods · para Claude Code</p>
+    <h1>Mais poder ao Claude com os <em>Adalink Plugins</em></h1>
+    <p class="lead">Quatro mods que levam para dentro do Claude Code as regras e as integrações da sua empresa: <strong>escolha automática de modelo</strong>, <strong>proteção de credenciais</strong>, <strong>trilha de auditoria no Adaflow</strong> e <strong>cópia central dos PRDs</strong>. Cada um se instala com um comando, ou para a empresa inteira de uma vez.</p>
+    <div class="cover-actions">
+      <a class="btn btn-ghost" href="#instalar">Como instalar</a>
+    </div>
+    <div class="cover-meta">
+      <span><b>4</b> mods</span>
+      <span>Marketplace <b>Adalink-ai/ada-mods</b></span>
+      <span>Terminal e aba Code do app desktop</span>
+      <span>Requer Claude Code <b>2.1.291+</b></span>
+    </div>
+  </div>
+</header>
+
+<div class="wrap layout">
+  <nav class="toc" aria-label="Índice">
+    <span class="toc-label">Nesta página</span>
+    <a href="#o-que-e">O que é um mod</a>
+    <a href="#visao-geral">Visão geral</a>
+    <a href="#instalar">Instalar</a>
+    <a href="#privacidade">O que sai da máquina</a>
+    <hr>
+    <span class="toc-label">Mods</span>
+    <a class="toc-mod" href="#model-router">model-router</a>
+    <a class="toc-mod" href="#adaflow-guard">adaflow-guard</a>
+    <a class="toc-mod" href="#adaflow-governance">adaflow-governance</a>
+    <a class="toc-mod" href="#prd-sync">prd-sync</a>
+  </nav>
+
+  <main>
+    <section id="o-que-e">
+      <div class="section-head">
+        <span class="kicker">Antes de começar</span>
+        <h2>O que é um mod</h2>
+      </div>
+      <div class="prose">
+        <p>Um mod é uma extensão que roda dentro do Claude Code. Ele reage ao que acontece na sessão (um prompt enviado, um arquivo prestes a ser gravado, o início ou o fim da sessão) e pode adicionar comandos que começam com <code>/</code>.</p>
+        <p>Os mods da Adalink ficam num <strong>marketplace</strong>: o repositório <code>Adalink-ai/ada-mods</code> no GitHub. O Claude Code baixa o mod de lá, sem zip e sem copiar arquivos, e pode manter tudo atualizado sozinho.</p>
+        <p>Nenhum mod da Adalink bloqueia o seu trabalho por falha própria: se a rede cair ou algo der errado, o mod avisa e o Claude segue normalmente.</p>
+      </div>
+    </section>
+
+    <section id="visao-geral">
+      <div class="section-head">
+        <span class="kicker">Os quatro mods</span>
+        <h2>Visão geral</h2>
+      </div>
+      <div class="table-scroll">
+        <table class="overview">
+          <thead><tr><th>Mod</th><th>Para quê</th><th>Como usa</th><th>Sai da máquina</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><a href="#model-router">model-router</a></td>
+              <td>Escolhe Haiku, Sonnet ou Opus para cada prompt, conforme a dificuldade.</td>
+              <td>Automático; <code>/router</code> fixa um modelo</td>
+              <td><span class="pill pill-warn">Texto do prompt</span></td>
+            </tr>
+            <tr>
+              <td><a href="#adaflow-guard">adaflow-guard</a></td>
+              <td>Impede que o app token do Adaflow vaze para o browser, o código ou o log.</td>
+              <td>Automático</td>
+              <td><span class="pill pill-ok">Nada</span></td>
+            </tr>
+            <tr>
+              <td><a href="#adaflow-governance">adaflow-governance</a></td>
+              <td>Registra a atividade do Claude Code na trilha de auditoria do Adaflow.</td>
+              <td><code>/adaflow login</code> uma vez (aceita a URL da sua plataforma)</td>
+              <td><span class="pill pill-info">Só metadados</span></td>
+            </tr>
+            <tr>
+              <td><a href="#prd-sync">prd-sync</a></td>
+              <td>Mantém uma cópia do PRD de cada projeto numa pasta central.</td>
+              <td>Automático; <code>/prd-sync</code> troca o destino</td>
+              <td><span class="pill pill-ok">Nada</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="instalar">
+      <div class="section-head">
+        <span class="kicker">Instalação</span>
+        <h2>Dois jeitos de instalar</h2>
+      </div>
+      <div class="paths">
+        <div class="path">
+          <h3>Por usuário <span class="who">cada pessoa, no próprio computador</span></h3>
+          <p>Abra o Claude Code <strong>no terminal</strong> e rode, para cada mod que quiser:</p>
+<pre>/plugin install prd-sync --marketplace Adalink-ai/ada-mods</pre>
+          <ul class="clean">
+            <li>Responda <code>y</code> em <em>Add marketplace?</em> (só na primeira vez).</li>
+            <li>Escolha o escopo <strong>user</strong>, que vale para todas as sessões.</li>
+            <li>Se o mod tiver opções, a tela de configuração aparece; os padrões funcionam.</li>
+          </ul>
+          <p class="muted">Aparece <code>Installed prd-sync. Plugin is now active.</code> e o mod já vale na sessão atual.</p>
+        </div>
+        <div class="path">
+          <h3>Para a empresa toda <span class="who">administrador, uma vez</span></h3>
+          <p>Com as <strong>managed settings</strong> do Claude Code, o administrador instala os mods em todas as máquinas e os mantém ligados. O usuário não precisa rodar nada e não consegue desligá-los.</p>
+          <ul class="clean">
+            <li>Pelo console do claude.ai: <em>Organization settings › Claude Code › Managed settings</em>.</li>
+            <li>Por MDM, ou pelo arquivo <code>managed-settings.json</code> em cada máquina (caminhos abaixo).</li>
+          </ul>
+          <p class="muted">Os mods são instalados no início da próxima sessão de cada usuário.</p>
+        </div>
+      </div>
+
+      <p class="code-label">Exemplo de managed settings com os quatro mods</p>
+<pre>{
+  "extraKnownMarketplaces": {
+    "ada-mods": {
+      "source": { "source": "github", "repo": "Adalink-ai/ada-mods" },
+      "autoUpdate": true
+    }
+  },
+  "enabledPlugins": {
+    "model-router@ada-mods": true,
+    "adaflow-guard@ada-mods": true,
+    "adaflow-governance@ada-mods": true,
+    "prd-sync@ada-mods": true
+  },
+  "env": {
+    "PRD_SYNC_DEFAULT_DIR": "~/Documents/projetos"
+  }
+}</pre>
+
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Sistema</th><th>Arquivo de managed settings</th></tr></thead>
+          <tbody>
+            <tr><td>macOS</td><td><code>/Library/Application Support/ClaudeCode/managed-settings.json</code></td></tr>
+            <tr><td>Windows</td><td><code>C:\Program Files\ClaudeCode\managed-settings.json</code></td></tr>
+            <tr><td>Linux / WSL</td><td><code>/etc/claude-code/managed-settings.json</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note">
+        <strong>Já existe um managed-settings.json?</strong>
+        <span>Não o substitua: grave o JSON acima como um arquivo separado na pasta <code>managed-settings.d/</code>, ao lado dele. O Claude Code junta os dois.</span>
+      </div>
+      <div class="note">
+        <strong>App desktop</strong>
+        <span>O comando <code>/plugin install</code> só existe no terminal; a aba Code do app desktop responde que ele não está disponível. Um mod instalado pelo terminal no escopo <em>user</em> também carrega no app desktop.</span>
+      </div>
+      <div class="note">
+        <strong>Dois mods pedem um passo de cada usuário</strong>
+        <span><code>adaflow-governance</code> precisa de um <code>/adaflow login</code> (com o endereço da plataforma, se a empresa usa private label), e <code>model-router</code> precisa da variável <code>AI_GATEWAY_API_KEY</code> no ambiente de quem usa. Se o repositório for privado, cada usuário precisa de acesso de leitura a ele no GitHub.</span>
+      </div>
+    </section>
+
+    <section id="privacidade">
+      <div class="section-head">
+        <span class="kicker">Privacidade</span>
+        <h2>O que sai da sua máquina</h2>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Mod</th><th>Envia</th><th>Para</th><th>Nunca envia</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><code>model-router</code></td>
+              <td>O texto do prompt (até 8.000 caracteres), para ser classificado</td>
+              <td>Vercel AI Gateway</td>
+              <td>Código, arquivos, histórico da conversa</td>
+            </tr>
+            <tr>
+              <td><code>adaflow-guard</code></td>
+              <td>Nada</td>
+              <td>(roda só na máquina)</td>
+              <td>Qualquer dado</td>
+            </tr>
+            <tr>
+              <td><code>adaflow-governance</code></td>
+              <td>Metadados: modelo, duração, tokens, versão, nome da ferramenta recusada</td>
+              <td>A plataforma Adaflow (<code>adaflow.adalink.ai</code> ou a da sua empresa)</td>
+              <td>Prompt, resposta, código, caminhos, comandos, variáveis de ambiente</td>
+            </tr>
+            <tr>
+              <td><code>prd-sync</code></td>
+              <td>Nada pela rede: copia o PRD para uma pasta local ou de rede</td>
+              <td>A pasta de destino</td>
+              <td>Qualquer outro arquivo do projeto</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Se enviar o prompt para classificação não for aceitável no seu caso, não instale o <code>model-router</code> ou fixe um modelo com <code>/router &lt;modelo&gt;</code>, que não chama o gateway.</p>
+    </section>
+
+    <!-- model-router -->
+    <section id="model-router" class="mod">
+      <div class="mod-head">
+        <div class="mod-tags"><span class="pill pill-info">Produtividade</span><span class="ver">v0.2.0</span></div>
+        <h2 class="mod-name">model-router</h2>
+        <p class="mod-tagline">Cada prompt vai para o modelo certo: <strong>Haiku</strong> para perguntas e edições simples, <strong>Sonnet</strong> para o código do dia a dia, <strong>Opus</strong> para arquitetura e raciocínio longo.</p>
+      </div>
+      <div class="grid-2">
+        <div>
+          <h3>Como funciona</h3>
+          <p>Antes de o pedido sair para a Anthropic, um modelo classificador no Vercel AI Gateway lê o prompt e escolhe o nível. A conversa e o histórico não mudam: só o modelo daquele turno. A barra de status mostra a decisão:</p>
+          <div class="status-sample">router → <b>haiku</b> (confianca 0.97)</div>
+          <p class="muted">Só age em prompts escritos por você. Comandos <code>/…</code>, tarefas agendadas e subagentes mantêm o modelo atual. Se o gateway falhar ou demorar, o turno segue com o modelo atual.</p>
+        </div>
+        <div>
+          <h3>Comandos</h3>
+          <div class="table-scroll">
+            <table>
+              <tbody>
+                <tr><td><code>/router opus</code></td><td>Todos os turnos usam Opus (o mesmo com <code>sonnet</code> e <code>haiku</code>)</td></tr>
+                <tr><td><code>/router auto</code></td><td>Volta à escolha automática</td></tr>
+                <tr><td><code>/router</code></td><td>Mostra o estado atual</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="muted">A escolha fixa vale só para a sessão em curso.</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <h3>Pré-requisito</h3>
+          <p>A variável <code>AI_GATEWAY_API_KEY</code> (chave do Vercel AI Gateway) no ambiente em que o Claude Code é aberto. Sem ela, o mod não classifica e avisa na barra de status.</p>
+        </div>
+        <div>
+          <h3>Configuração</h3>
+          <p>No <code>/config</code>: o modelo classificador, o tempo limite (padrão 4 s) e o id do modelo usado em cada nível. Quando sair um modelo novo, troque só o campo daquele nível.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- adaflow-guard -->
+    <section id="adaflow-guard" class="mod">
+      <div class="mod-head">
+        <div class="mod-tags"><span class="pill pill-ok">Segurança</span><span class="ver">v0.1.0</span></div>
+        <h2 class="mod-name">adaflow-guard</h2>
+        <p class="mod-tagline">Um guarda que impede o Claude de colocar o app token do Adaflow (<code>x-ada-token</code>) onde ele não pode estar: no browser, no código-fonte ou no log da sessão.</p>
+      </div>
+      <div class="prose">
+        <p>O app token é um segredo de longa duração e só pode existir no servidor. Antes de cada gravação de arquivo ou comando no terminal, o mod confere as regras abaixo. No modo padrão a ação é recusada e o Claude recebe o motivo com a correção sugerida, e normalmente corrige sozinho.</p>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Regra</th><th>Bloqueia quando</th></tr></thead>
+          <tbody>
+            <tr><td><code>token-in-client</code></td><td>Um arquivo <code>"use client"</code> usa o token (<code>ADAFLOW_APP_TOKEN</code>, <code>x-ada-token</code>…)</td></tr>
+            <tr><td><code>public-token-env</code></td><td>O token ganha prefixo público (<code>NEXT_PUBLIC_</code>, <code>VITE_</code>, <code>REACT_APP_</code>), que o entregaria ao browser</td></tr>
+            <tr><td><code>browser-gateway</code></td><td>Um componente do browser chama o gateway direto, sem passar pelo proxy do app</td></tr>
+            <tr><td><code>literal-token</code></td><td>Há um token escrito no código (exemplos e o <code>.env</code> real ficam de fora)</td></tr>
+            <tr><td><code>token-print</code></td><td>Um comando imprimiria o token no log (<code>echo $ADAFLOW_APP_TOKEN</code>, <code>printenv</code>…)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="grid-2">
+        <div>
+          <h3>Configuração</h3>
+          <p>Opção <code>mode</code>: <code>deny</code> (padrão) bloqueia; <code>warn</code> deixa passar e mostra um aviso, útil para auditar sem bloquear.</p>
+        </div>
+        <div>
+          <h3>Limites</h3>
+          <p>Só confere o que a edição introduz: um arquivo que já tinha o problema não trava o trabalho nele. Gravações feitas por comando de terminal (<code>sed -i</code>, <code>echo &gt;</code>) não passam pelas regras de arquivo.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- adaflow-governance -->
+    <section id="adaflow-governance" class="mod">
+      <div class="mod-head">
+        <div class="mod-tags"><span class="pill pill-info">Governança</span><span class="ver">v0.2.0</span><span>aceita plataforma própria (private label)</span></div>
+        <h2 class="mod-name">adaflow-governance</h2>
+        <p class="mod-tagline">A atividade do Claude Code aparece na trilha de auditoria do Adaflow, em nome do usuário logado, com <strong>apenas metadados</strong>: nunca o prompt, o código ou o resultado das ferramentas.</p>
+      </div>
+      <h3>Em qual plataforma entrar</h3>
+      <div class="paths">
+        <div class="path">
+          <h3>Plataforma Adalink <span class="who">padrão</span></h3>
+<pre>/adaflow login</pre>
+          <p>Sem URL, o login vai para <code>https://adaflow.adalink.ai</code>.</p>
+        </div>
+        <div class="path">
+          <h3>Plataforma própria <span class="who">private label</span></h3>
+<pre>/adaflow login minha-adaflow.meu-adaflow-dns.com.br</pre>
+          <p>Informe o endereço que você abre no navegador para usar o Adaflow da sua empresa. Basta o domínio; <code>https://</code> é opcional.</p>
+        </div>
+      </div>
+      <ul class="clean">
+        <li>Login, renovação e envio da auditoria vão todos para a plataforma informada.</li>
+        <li>O endereço fica salvo depois de um login <strong>aprovado</strong>: os próximos <code>/adaflow login</code>, como o de quando a sessão de 7 dias vence, já vão para ele. Um endereço digitado errado não fica salvo.</li>
+        <li>Para trocar de plataforma: <code>/adaflow logout</code> e depois <code>/adaflow login &lt;outro-endereço&gt;</code>. Para voltar à padrão: <code>/adaflow login adaflow.adalink.ai</code>.</li>
+        <li>O administrador pode definir a plataforma da empresa para todos na opção <code>baseUrl</code> do mod.</li>
+      </ul>
+      <div class="grid-2">
+        <div>
+          <h3>Login pelo navegador</h3>
+          <ul class="clean">
+            <li>Rode <code>/adaflow login</code>, com ou sem endereço. O mod mostra um código e um link (no macOS o navegador abre sozinho).</li>
+            <li>No navegador, já logado na plataforma, confira se o código é o mesmo do terminal e clique em <strong>Autorizar</strong>.</li>
+            <li>Aparece <code>Adaflow: conectado (&lt;organização&gt;)</code>. O terminal fica livre durante a espera.</li>
+          </ul>
+          <p class="muted">A conexão vale no máximo 7 dias; depois o mod pede um novo login.</p>
+        </div>
+        <div>
+          <h3>Comandos</h3>
+          <div class="table-scroll">
+            <table>
+              <tbody>
+                <tr><td><code>/adaflow login</code></td><td>Conecta na plataforma salva, ou na padrão</td></tr>
+                <tr><td><code>/adaflow login &lt;endereço&gt;</code></td><td>Conecta numa plataforma própria e salva o endereço</td></tr>
+                <tr><td><code>/adaflow status</code></td><td>Plataforma, organização, validade, último envio e fila pendente</td></tr>
+                <tr><td><code>/adaflow logout</code></td><td>Encerra no servidor e apaga o token local</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <h3>Eventos registrados</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Evento</th><th>Quando</th><th>Metadados</th></tr></thead>
+          <tbody>
+            <tr><td><code>session.start</code></td><td>Início da sessão e logo após o login</td><td>Id da sessão, versão do Claude Code, terminal ou desktop</td></tr>
+            <tr><td><code>turn.complete</code></td><td>Fim de cada turno</td><td>Modelo, duração, motivo do fim, tokens</td></tr>
+            <tr><td><code>tool.denied</code></td><td>Uma ferramenta foi recusada por um plugin</td><td>Nome da ferramenta e as regras do <code>adaflow-guard</code>, quando foi ele</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="grid-2">
+        <div>
+          <h3>Sem rede, sem problema</h3>
+          <p>Os eventos ficam numa fila local (até 500) e o envio tenta de novo com espera crescente. Sem login, o mod não coleta nada.</p>
+        </div>
+        <div>
+          <h3>Credencial restrita</h3>
+          <p>O token salvo só serve para registrar auditoria e pode ser revogado a qualquer momento pela plataforma, na lista de sessões do usuário, onde aparece como Claude Code.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- prd-sync -->
+    <section id="prd-sync" class="mod">
+      <div class="mod-head">
+        <div class="mod-tags"><span class="pill pill-info">Documentação</span><span class="ver">v0.2.0</span></div>
+        <h2 class="mod-name">prd-sync</h2>
+        <p class="mod-tagline">Todo projeto tem um PRD. O <code>prd-sync</code> mantém uma cópia de cada um numa pasta central, com o nome do projeto: <code>prd-loja-virtual.md</code>, <code>prd-app-financeiro.md</code>.</p>
+      </div>
+      <div class="grid-2">
+        <div>
+          <h3>Quando copia</h3>
+          <ul class="clean">
+            <li>Logo depois de o Claude criar ou editar um PRD.</li>
+            <li>No início e no fim de cada sessão, o que pega edições feitas no editor.</li>
+            <li>Quando você roda <code>/prd-sync set</code> ou <code>/prd-sync now</code>.</li>
+          </ul>
+          <p class="muted">Só reescreve o arquivo quando o conteúdo mudou, e nunca apaga nada no destino.</p>
+        </div>
+        <div>
+          <h3>O que conta como PRD</h3>
+          <p>Arquivo cujo nome começa com <code>prd</code> (<code>PRD.md</code>, <code>prd-checkout.md</code>) ou qualquer <code>.md</code>/<code>.txt</code> dentro de uma pasta <code>prd/</code>. Na pasta central, o nome leva o slug da pasta do projeto:</p>
+          <div class="table-scroll">
+            <table>
+              <tbody>
+                <tr><td><code>PRD.md</code></td><td><code>prd-my-project.md</code></td></tr>
+                <tr><td><code>docs/PRD-checkout.md</code></td><td><code>prd-my-project-checkout.md</code></td></tr>
+                <tr><td><code>docs/prd/escopo.md</code></td><td><code>prd-my-project-escopo.md</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <h3>Para onde vai</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Nível</th><th>Quem define</th><th>Como</th></tr></thead>
+          <tbody>
+            <tr><td>Projeto</td><td>O usuário</td><td><code>/prd-sync set &lt;pasta&gt; --projeto</code></td></tr>
+            <tr><td>Usuário</td><td>O usuário</td><td><code>/prd-sync set &lt;pasta&gt;</code>, vale para todos os projetos dele</td></tr>
+            <tr><td>Empresa</td><td>O administrador</td><td><code>PRD_SYNC_DEFAULT_DIR</code> nas managed settings, ex.: <code>~/Documents/projetos</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">Vale o nível mais específico. <code>/prd-sync unset</code> volta ao nível de cima e <code>/prd-sync status</code> mostra o destino em uso e o nome de cada PRD. O <code>~</code> vira a pasta de cada usuário, no macOS e no Windows.</p>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Adalink Plugins para Claude Code · mantido pela Adalink</span>
+    <span>Marketplace: <code>Adalink-ai/ada-mods</code> · outubro de 2026</span>
+  </div>
+</footer>
+</body>
+</html>
