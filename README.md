@@ -8,6 +8,7 @@ Mods do [Claude Code](https://claude.com/claude-code) mantidos pela Adalink. Est
 | [`adaflow-guard`](./adaflow-guard) | Guardrail que impede vazar o app token do Adaflow para o browser, o código-fonte ou o transcript. |
 | [`adaflow-governance`](./adaflow-governance) | Registra a atividade do Claude Code na trilha de auditoria do Adaflow (só metadados). `/adaflow login` conecta pelo navegador. |
 | [`prd-sync`](./prd-sync) | Mantém uma cópia do PRD de cada projeto como `prd-<projeto>.md` num diretório padrão definido pelo admin; `/prd-sync set <dir>` troca o destino. |
+| [`adalink-agentic-po`](./adalink-agentic-po) | Adalink Agentic PO: o repositório faz o papel de PO. Estrutura fixa de conhecimento em `po/` e skills para responder dúvidas do projeto, registrar decisões e pedidos e auditar a documentação. |
 
 ## Instalar
 

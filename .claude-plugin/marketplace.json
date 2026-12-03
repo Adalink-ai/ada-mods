@@ -24,6 +24,11 @@
       "name": "prd-sync",
       "source": "./prd-sync",
       "description": "Espelha o PRD de cada projeto como prd-<projeto>.md num diretorio padrao da empresa (defaultDir) ou do usuario (/prd-sync set)"
+    },
+    {
+      "name": "adalink-agentic-po",
+      "source": "./adalink-agentic-po",
+      "description": "Adalink Agentic PO: o repositorio faz o papel de PO, com estrutura fixa de conhecimento em po/ e skills para responder, iniciar, registrar e auditar"
     }
   ]
 }
