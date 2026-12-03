@@ -1,7 +1,7 @@
 {
   "name": "adalink-agentic-po",
-  "version": "0.1.0",
-  "description": "Adalink Agentic PO: o repositorio faz o papel de PO. Estrutura fixa de conhecimento em po/ (escopo, regras, decisoes, pedidos do cliente, estimativas, estado) e skills para responder, iniciar, registrar e auditar",
+  "version": "0.2.0",
+  "description": "Adalink Agentic PO: o repositorio faz o papel de PO. Onboarding que le o codigo e entrevista o operador, estrutura fixa de conhecimento em po/, fontes externas (gestao e chamados) via MCP e skills para responder, registrar e auditar",
   "author": {
     "name": "Adalink"
   }

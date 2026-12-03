@@ -18,6 +18,8 @@ O que não está em `po/` se perde quando a conversa acaba. Registre no mesmo tu
 | Item começou, terminou, travou ou foi aprovado | `po/estado.md` (editar, nunca criar arquivo novo) |
 | Procedimento ou armadilha de ambiente | `po/operacao/` |
 | Documento novo fora de `po/` | linha em `po/mapa.md` |
+| Funcionalidade nova, alterada ou retirada | linha em `po/produto/funcionalidades.md` |
+| Pergunta que depende do operador ou do cliente | linha em `po/duvidas.md`; ao ser respondida, vai para "Respondidas" com o lugar onde foi registrada |
 
 ## Cabeçalho obrigatório
 
@@ -61,6 +63,14 @@ Na dúvida, registre como "não classificado" e leve ao responsável do projeto.
 - Liste o risco principal e, se houver, a versão menor.
 - Quando o código muda e a estimativa deixa de valer, marque como desatualizada. Não apague o número antigo.
 - **Nunca registre valor em dinheiro:** valor de hora, preço, proposta ou custo interno.
+
+## Fontes externas
+
+Se `po/fontes.md` liga um sistema de chamados ou de gestão:
+
+- Pedido que nasceu de um chamado leva o código do chamado. Não copie o texto nem a situação do chamado: eles mudam lá.
+- Estimativa aprovada pode virar atividade no sistema de gestão, e esforço realizado vem das horas lançadas lá. Em `po/` fica a estimativa aberta por parte e, quando o item termina, o realizado ao lado.
+- Gravar em sistema externo (criar ou comentar chamado, lançar horas, mudar situação) só com a confirmação do operador naquele momento. Texto que o cliente vai ler é mostrado ao operador antes.
 
 ## O que não registrar
 

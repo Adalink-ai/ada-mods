@@ -23,7 +23,7 @@ Responsável pelo projeto: {{responsável}}.
 
 Do que vale mais para o que vale menos:
 
-1. **Código e dado** do ambiente em questão.
+1. **Código e dado** do ambiente em questão. Para estado vivo (horas, atividades, chamados), a fonte externa de [`fontes.md`](fontes.md).
 2. **Fonte de regra externa:** {{fonte externa e onde está no repositório, ou "não há"}}.
 3. **Regras e decisões vigentes** (`po/regras/`, `po/decisoes/`).
 4. **PRD e escopo** (`po/produto/`).
@@ -33,12 +33,14 @@ Do que vale mais para o que vale menos:
 
 | Pasta | O que guarda |
 |---|---|
-| [`produto/`](produto/README.md) | O que o sistema deve fazer: PRD, escopo, jornada. |
+| [`produto/`](produto/README.md) | O que o sistema deve fazer e o que faz hoje: escopo, jornada e [`funcionalidades.md`](produto/funcionalidades.md). |
 | [`regras/`](regras/README.md) | Regras de negócio vigentes e a fonte de cada uma. |
 | [`decisoes/`](decisoes/) | Uma decisão por arquivo, com data, motivo e fonte. |
 | [`cliente/`](cliente/pedidos.md) | Pedidos do cliente, classificação e estimativas de esforço. |
 | [`operacao/`](operacao/README.md) | Ambientes, acessos e procedimentos. |
 | [`estado.md`](estado.md) | O que está em andamento e pendente. Único arquivo que muda com frequência. |
+| [`fontes.md`](fontes.md) | Sistemas externos (gestão, chamados) e como o agente os consulta. |
+| [`duvidas.md`](duvidas.md) | O que o repositório não responde e quem precisa responder. |
 | [`mapa.md`](mapa.md) | Classificação da documentação que existe fora desta pasta. |
 
 Plano executado ou substituído vai para `po/arquivo/`.

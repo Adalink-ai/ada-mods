@@ -29,5 +29,6 @@ fonte: PRs e branches na data acima
 
 ## Pendente neste PO
 
-- Resumo de escopo atual em `po/produto/`, conferido contra o código.
+- Dúvidas abertas em `po/duvidas.md`.
+- Funcionalidades com "Confirmado: não" em `po/produto/funcionalidades.md`.
 - Conferir os documentos marcados "a conferir" no `po/mapa.md`.
