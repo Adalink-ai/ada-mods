@@ -12,7 +12,22 @@ Mods do [Claude Code](https://claude.com/claude-code) mantidos pela Adalink. Est
 
 ## Instalar
 
-Em uma sessão do Claude Code **no terminal**:
+Há três formas. Em todas, o mod fica no escopo *user* e vale para o terminal, para a aba Code do app desktop (sessões locais) e para o VS Code.
+
+### Conta pessoal: pelo terminal, sem abrir sessão
+
+Serve para quem usa o Claude Code no terminal e para quem usa só o app desktop. Roda-se uma vez, no terminal do sistema:
+
+```bash
+claude plugin marketplace add Adalink-ai/ada-mods
+claude plugin install adalink-agentic-po@ada-mods
+```
+
+O primeiro comando cadastra este marketplace (só na primeira vez). No segundo, troque `adalink-agentic-po` pelo mod que quiser; o `@ada-mods` é o nome do marketplace.
+
+Para atualizar depois: `claude plugin marketplace update ada-mods` e `claude plugin update adalink-agentic-po@ada-mods`.
+
+### Conta pessoal: de dentro de uma sessão no terminal
 
 ```
 /plugin install model-router --marketplace Adalink-ai/ada-mods
@@ -20,7 +35,24 @@ Em uma sessão do Claude Code **no terminal**:
 
 O Claude Code pergunta `Add marketplace?` (responda `y`), depois o escopo (o primeiro, *user*, vale para todas as sessões) e, se o mod tiver opções, mostra a tela de configuração. Ao final aparece `Installed model-router. Plugin is now active.` e os hooks já valem na sessão atual.
 
-> O comando `/plugin install` só existe no terminal. A aba Code do app desktop responde que ele não está disponível, mas um mod instalado pelo terminal no escopo *user* também carrega lá.
+> O comando `/plugin install` só existe no terminal. O campo de chat da aba Code do app desktop responde que ele não está disponível. Quem usa só o desktop instala pelos dois comandos acima; depois de cadastrado o marketplace, o botão **+** ao lado do campo de prompt (**Add plugins**) também lista os mods.
+
+### Contas Team e Enterprise: managed settings
+
+O dono da organização instala os mods para todos de uma vez, e ninguém precisa rodar comando. No console do claude.ai, em **Organization settings > Claude Code > Managed settings**:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "ada-mods": { "source": { "source": "github", "repo": "Adalink-ai/ada-mods" }, "autoUpdate": true }
+  },
+  "enabledPlugins": {
+    "adalink-agentic-po@ada-mods": true
+  }
+}
+```
+
+Os mods são instalados no início da próxima sessão de cada pessoa, no terminal e no desktop. Mais detalhes, incluindo a entrega por arquivo ou MDM, em [`prd-sync/INSTALACAO.md`](./prd-sync/INSTALACAO.md).
 
 ## Estrutura do repositório
 
