@@ -27,6 +27,8 @@ const HTTP_TIMEOUT_NOTE = 'falha de rede'
 export const STORE_SESSION = 'session'
 export const STORE_QUEUE = 'queue'
 export const STORE_LAST_SENT = 'lastSentAt'
+// Plataforma escolhida em `/adaflow login <url>` (private label); vale ate outro login com URL.
+export const STORE_PLATFORM = 'platformUrl'
 
 export type Io = {
   fetch: (url: string, init?: HttpInit) => Promise<HttpResponse>
@@ -108,6 +110,16 @@ export const normalizeBaseUrl = (raw: string): string | null => {
   return url.origin + url.pathname.replace(/\/+$/, '')
 }
 
+// O que o usuario digita em `/adaflow login <url>`: so o dominio (`minha.empresa.com.br`) ou a URL
+// inteira. Vale a origem: um link colado de uma pagina da plataforma (/login, /cli) nao vira caminho de API.
+export const parsePlatformUrl = (raw: string): string | null => {
+  const text = String(raw).trim().replace(/^<(.*)>$/, '$1')
+  if (text === '') return null
+  const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`
+  const base = normalizeBaseUrl(withScheme)
+  return base === null ? null : new URL(base).origin
+}
+
 const parseJson = (text: string): Record<string, unknown> => {
   try {
     const v = JSON.parse(text)
@@ -181,7 +193,14 @@ const fmtAgo = (now: number, at: number | null): string =>
 
 // ---------- o mod ----------
 
-type Pending = GovernanceLogin & { deviceCode: string; intervalMs: number; timer: { cancel: () => void } | null }
+// `base` e a plataforma deste login; `isExplicit`, se veio de `/adaflow login <url>` (so entao e salva).
+type Pending = GovernanceLogin & {
+  deviceCode: string
+  intervalMs: number
+  timer: { cancel: () => void } | null
+  base: string
+  isExplicit: boolean
+}
 
 export class Governance {
   session: StoredSession | null = null
@@ -189,6 +208,7 @@ export class Governance {
   lastSentAt: number | null = null
   lastError: string | null = null
   sessionId: string | null = null
+  platformUrl: string | null = null
   private jwt: { token: string; exp: number } | null = null
   private pending: Pending | null = null
   private nextAttemptAt = 0
@@ -201,8 +221,9 @@ export class Governance {
     private readonly cfg: Config,
   ) {}
 
+  // A plataforma do proximo login: a ultima escolhida com `/adaflow login <url>` ou, sem ela, `baseUrl`.
   get baseUrl() {
-    return normalizeBaseUrl(this.cfg.baseUrl)
+    return this.platformUrl ?? normalizeBaseUrl(this.cfg.baseUrl)
   }
 
   get isLoggedIn() {
@@ -218,21 +239,34 @@ export class Governance {
     this.queue = Array.isArray(q) ? (q as IngestEvent[]) : []
     const last = await this.io.get(STORE_LAST_SENT).catch(() => undefined)
     this.lastSentAt = num(last)
+    const platform = await this.io.get(STORE_PLATFORM).catch(() => undefined)
+    this.platformUrl = typeof platform === 'string' ? parsePlatformUrl(platform) : null
     // Um login pendente nao sobrevive a uma recarga do modulo (o device_code so existe na memoria).
     await this.io.setLogin(null).catch(() => undefined)
   }
 
   // ---------- login (device flow, RFC 8628) ----------
 
-  async login(): Promise<string> {
-    const base = this.baseUrl
-    if (!base) return `URL do gateway invalida: \`${this.cfg.baseUrl}\`. Use https (http so para localhost).`
+  async login(arg = ''): Promise<string> {
+    const isExplicit = arg.trim() !== ''
+    const base = isExplicit ? parsePlatformUrl(arg) : this.baseUrl
+    if (!base) {
+      return isExplicit
+        ? `URL da plataforma invalida: \`${arg.trim()}\`. Use o dominio (ex.: \`/adaflow login minha-adaflow.empresa.com.br\`) ou uma URL https.`
+        : `URL da plataforma invalida: \`${this.cfg.baseUrl}\`. Use https (http so para localhost).`
+    }
     const now = await this.io.now()
     if (this.session && now < this.session.createdAt + SESSION_CAP_MS) {
-      return 'Ja conectado ao Adaflow. Rode `/adaflow status` para ver a sessao ou `/adaflow logout` para sair.'
+      if (isExplicit && base !== this.session.baseUrl) {
+        return `Conectado a ${this.session.baseUrl}. Para entrar em ${base}, rode \`/adaflow logout\` e depois \`/adaflow login ${arg.trim()}\`.`
+      }
+      return `Ja conectado ao Adaflow (${this.session.baseUrl}). Rode \`/adaflow status\` para ver a sessao ou \`/adaflow logout\` para sair.`
     }
     if (this.pending && now < this.pending.expiresAt) {
-      return `Login em andamento: confirme o codigo **${this.pending.userCode}** em ${this.pending.verificationUriComplete ?? this.pending.verificationUri}`
+      if (this.pending.base === base) {
+        return `Login em andamento: confirme o codigo **${this.pending.userCode}** em ${this.pending.verificationUriComplete ?? this.pending.verificationUri}`
+      }
+      this.cancelLogin() // outra plataforma: o login pendente da anterior deixa de valer
     }
     let res: HttpResponse
     try {
@@ -242,19 +276,19 @@ export class Governance {
         body: JSON.stringify({ client_id: CLIENT_ID, scope: SCOPE }),
       })
     } catch {
-      return `Nao foi possivel contatar ${base} (${HTTP_TIMEOUT_NOTE}). Tente de novo em instantes.`
+      return `Nao foi possivel contatar ${base} (${HTTP_TIMEOUT_NOTE}). Confira a URL da plataforma e tente de novo.`
     }
     if (!res.ok) {
       if (res.status === 404 || res.status === 403) {
         return `O login do CLI ainda nao esta disponivel neste ambiente (HTTP ${res.status}; a flag \`auth.device-flow-cli\` pode estar desligada).`
       }
-      return `O gateway recusou o pedido de login (HTTP ${res.status}).`
+      return `${base} recusou o pedido de login (HTTP ${res.status}).`
     }
     const body = parseJson(res.text)
     const deviceCode = str(body.device_code)
     const userCode = str(body.user_code)
     const uri = str(body.verification_uri)
-    if (!deviceCode || !userCode || !uri) return 'Resposta inesperada do gateway ao pedir o codigo de login.'
+    if (!deviceCode || !userCode || !uri) return `Resposta inesperada de ${base} ao pedir o codigo de login. Confira se a URL e a da plataforma Adaflow.`
     const login: Pending = {
       deviceCode,
       userCode,
@@ -263,6 +297,8 @@ export class Governance {
       expiresAt: now + (num(body.expires_in) ?? DEFAULT_CODE_TTL_MS / 1000) * 1000,
       intervalMs: Math.max(1, num(body.interval) ?? DEFAULT_INTERVAL_MS / 1000) * 1000,
       timer: null,
+      base,
+      isExplicit,
     }
     this.pending = login
     await this.io.setLogin(publicLogin(login)).catch(() => undefined)
@@ -270,7 +306,7 @@ export class Governance {
     const link = login.verificationUriComplete ?? login.verificationUri
     void this.io.openUrl(link).catch(() => undefined)
     return [
-      '**Adaflow: login**',
+      `**Adaflow: login** em ${base}`,
       '',
       `1. Abra [${login.verificationUri}](${link})`,
       `2. Confirme o codigo **${userCode}** (ele precisa ser igual ao que aparece no navegador)`,
@@ -301,8 +337,7 @@ export class Governance {
 
   private async poll(p: Pending) {
     if (this.pending !== p) return
-    const base = this.baseUrl
-    if (!base) return this.cancelLogin('Adaflow: URL do gateway invalida, login cancelado.')
+    const base = p.base
     if ((await this.io.now()) >= p.expiresAt) return this.cancelLogin('Adaflow: o codigo de login expirou. Rode /adaflow login de novo.')
     let res: HttpResponse
     try {
@@ -321,6 +356,10 @@ export class Governance {
       p.timer?.cancel()
       this.pending = null
       await this.io.setLogin(null).catch(() => undefined)
+      if (p.isExplicit) {
+        this.platformUrl = base
+        await this.io.set(STORE_PLATFORM, base).catch(() => undefined)
+      }
       return this.completeLogin(token, base)
     }
     switch (deviceError(res)) {
@@ -415,11 +454,12 @@ export class Governance {
     if (this.pending) lines.push(`- Login pendente: codigo **${this.pending.userCode}**`)
     const s = this.session
     if (!s) {
-      lines.push('- Sessao: nao conectado. Rode `/adaflow login`.')
+      const next = this.baseUrl
+      lines.push(`- Sessao: nao conectado. Rode \`/adaflow login\`${next ? ` (vai para ${next})` : ''} ou \`/adaflow login <url-da-plataforma>\`.`)
     } else {
       lines.push(`- Organizacao: ${s.organizationName ?? s.organizationId ?? 'desconhecida'}${s.userEmail ? ` (${s.userEmail})` : ''}`)
       lines.push(`- Validade restante: ${fmtDuration(s.createdAt + SESSION_CAP_MS - now)} (teto de 7 dias desde o login)`)
-      lines.push(`- Gateway: ${s.baseUrl}`)
+      lines.push(`- Plataforma: ${s.baseUrl}`)
     }
     lines.push(`- Ultimo envio: ${fmtAgo(now, this.lastSentAt)}`)
     lines.push(`- Fila pendente: ${this.queue.length} evento(s)`)

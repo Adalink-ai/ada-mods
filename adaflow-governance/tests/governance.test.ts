@@ -1,10 +1,10 @@
 import { expect, mock, test } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { BATCH_MAX, METADATA_MAX_BYTES, SESSION_CAP_MS, guardRuleIds, safeMetadata } from '../hooks/governance'
+import { BATCH_MAX, METADATA_MAX_BYTES, SESSION_CAP_MS, guardRuleIds, parsePlatformUrl, safeMetadata } from '../hooks/governance'
 
 // Tudo contra mocks: o backend (PR-A) e a flag auth.device-flow-cli podem nao existir ainda.
-const BASE = 'https://adalink-api-gateway.onrender.com'
+const BASE = 'https://adaflow.adalink.ai'
 const T0 = Date.parse('2026-10-06T12:00:00Z')
 const SESSION_TOKEN = 'sess_tok_123'
 
@@ -235,6 +235,94 @@ test('login: baseUrl http fora de localhost e recusada', { options: { baseUrl: '
   await start($)
   expect(await run($, 'login')).toContain('invalida')
   expect(w.requests.length).toBe(0)
+})
+
+// ---------- private label: /adaflow login <url> ----------
+
+const PL = 'https://minha-adaflow.meu-dns.com.br'
+const hostsOf = (w: { requests: Req[] }) => [...new Set(w.requests.map(r => new URL(r.url).origin))]
+const approve = (w: ReturnType<typeof world>) => {
+  w.reply('POST /v1/auth/device/code', DEVICE_CODE)
+  w.reply('POST /v1/auth/device/token', { status: 200, body: { access_token: SESSION_TOKEN, token_type: 'Bearer' } })
+  w.reply('GET /v1/auth/get-session', { status: 200, body: { session: { createdAt: new Date(T0).toISOString() } } })
+  w.reply('GET /v1/auth/token', tokenOk)
+}
+
+test('parsePlatformUrl: dominio puro, URL inteira ou link de pagina viram a origem https', () => {
+  expect(parsePlatformUrl('minha-adaflow.meu-dns.com.br')).toBe(PL)
+  expect(parsePlatformUrl('https://minha-adaflow.meu-dns.com.br/')).toBe(PL)
+  expect(parsePlatformUrl('https://minha-adaflow.meu-dns.com.br/cli?user_code=X')).toBe(PL)
+  expect(parsePlatformUrl('<minha-adaflow.meu-dns.com.br>')).toBe(PL)
+  expect(parsePlatformUrl('http://localhost:3000')).toBe('http://localhost:3000')
+  expect(parsePlatformUrl('http://minha-adaflow.meu-dns.com.br')).toBeNull()
+  expect(parsePlatformUrl('nao e url')).toBeNull()
+  expect(parsePlatformUrl('')).toBeNull()
+})
+
+test('login sem URL vai para adaflow.adalink.ai', async ($, on) => {
+  const w = world(on)
+  approve(w)
+  await start($)
+  expect(await run($, 'login')).toContain('https://adaflow.adalink.ai')
+  await w.clock.advance(5_000)
+  expect(hostsOf(w)).toEqual(['https://adaflow.adalink.ai'])
+  expect(w.store.platformUrl).toBeUndefined()
+})
+
+test('login <url> (private label): todo o fluxo e a auditoria vao para o dominio, que fica salvo', async ($, on) => {
+  const w = world(on)
+  approve(w)
+  w.reply('POST /v1/audit/events/batch', { status: 200, body: { accepted: 1 } })
+  await start($)
+  const text = await run($, 'login minha-adaflow.meu-dns.com.br')
+  expect(text).toContain(PL)
+  await w.clock.advance(5_000)
+  expect((w.store.session as any).baseUrl).toBe(PL)
+  expect(w.store.platformUrl).toBe(PL)
+  await w.clock.advance(20_000) // flush periodico
+  expect(batches(w).length).toBeGreaterThan(0)
+  expect(hostsOf(w)).toEqual([PL])
+  expect(await run($, 'status')).toContain(`Plataforma: ${PL}`)
+})
+
+test('a plataforma salva vale para o proximo login sem URL', async ($, on) => {
+  const w = world(on, { store: { platformUrl: PL } })
+  w.reply('POST /v1/auth/device/code', DEVICE_CODE)
+  w.reply('POST /v1/auth/device/token', pending)
+  await start($)
+  expect(await run($, 'status')).toContain(`vai para ${PL}`)
+  await run($, 'login')
+  expect(w.requests[0]!.url).toBe(`${PL}/v1/auth/device/code`)
+})
+
+test('URL errada nao vira padrao: so um login aprovado salva a plataforma', async ($, on) => {
+  const w = world(on)
+  w.reply('POST /v1/auth/device/code', 'network-error')
+  await start($)
+  expect(await run($, 'login minha-adaflw.errado.com.br')).toContain('Confira a URL')
+  expect(w.store.platformUrl).toBeUndefined()
+  expect(await run($, 'login http://inseguro.com.br')).toContain('invalida')
+})
+
+test('conectado numa plataforma, login em outra pede logout antes', async ($, on) => {
+  const w = world(on, { store: loggedIn() })
+  await start($)
+  const text = await run($, 'login minha-adaflow.meu-dns.com.br')
+  expect(text).toContain('/adaflow logout')
+  expect(text).toContain(PL)
+  expect(w.requests.filter(r => r.url.endsWith('/device/code')).length).toBe(0)
+})
+
+test('login pendente em outra plataforma e trocado pelo novo', async ($, on) => {
+  const w = world(on)
+  w.reply('POST /v1/auth/device/code', DEVICE_CODE)
+  w.reply('POST /v1/auth/device/token', pending)
+  await start($)
+  await run($, 'login')
+  await run($, 'login minha-adaflow.meu-dns.com.br')
+  await w.clock.advance(5_000)
+  const polls = w.requests.filter(r => r.url.endsWith('/device/token')).map(r => new URL(r.url).origin)
+  expect(polls).toEqual([PL])
 })
 
 // ---------- logout / status ----------
