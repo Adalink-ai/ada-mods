@@ -2,6 +2,7 @@ import { atom, read, update } from 'claude-code'
 import type { Register } from 'claude-code'
 
 import { FLUSH_EVERY_MS, Governance, guardRuleIds } from './governance'
+import { WorkContextResolver, contextMetadata } from './work-context'
 
 const login = atom({ plugin: 'adaflow-governance', key: 'login' } as const, null)
 
@@ -10,6 +11,7 @@ const USAGE = 'Uso: `/adaflow login [url-da-plataforma]` | `/adaflow logout` | `
 export const register: Register = (on, options) => {
   const cfg = { baseUrl: String(options.baseUrl ?? ''), enabled: options.enabled !== false }
   let gov: Governance | undefined
+  let work: WorkContextResolver | undefined
 
   on('session.start', async ($, e, next) => {
     const started = await next(e)
@@ -71,7 +73,21 @@ export const register: Register = (on, options) => {
   // So metadados: modelo, duracao, motivo e tokens. Nunca `e.answer` nem o texto do prompt.
   on('turn.complete', async ($, e, next) => {
     const result = await next(e)
+    // Contexto do metodo (projeto, macro, item, PR): so em repositorio com `po/`.
+    const ctx = cfg.enabled && gov?.isLoggedIn
+      ? await (work ??= new WorkContextResolver({
+          run: async (argv, cwd) => {
+            const r = await $.process.run(argv, { cwd, timeoutMs: 5000 })
+            return { exitCode: r.exitCode ?? 1, stdout: r.stdout }
+          },
+          exists: path => $.fs.exists(path),
+          now: () => $.clock.now(),
+        }))
+          .resolve(await $.session.cwd().catch(() => ''))
+          .catch(() => null)
+      : null
     await gov?.record('turn.complete', {
+      ...contextMetadata(ctx),
       turnId: e.turnId,
       model: e.usage?.model ?? 'desconhecido',
       durationMs: e.durationMs,

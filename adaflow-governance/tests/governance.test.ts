@@ -17,7 +17,10 @@ type Req = { url: string; method: string; headers: Record<string, string>; body:
 type Reply = { status: number; body?: unknown } | (() => { status: number; body?: unknown }) | 'network-error'
 
 // O mundo abaixo do plugin: rede (rotas com respostas em fila), store, relogio, avisos.
-const world = (on: On, opts: { store?: Record<string, unknown>; now?: number } = {}) => {
+const world = (
+  on: On,
+  opts: { store?: Record<string, unknown>; now?: number; proc?: Record<string, string>; dirs?: string[] } = {},
+) => {
   const clock = mock.clock(on, { now: opts.now ?? T0 })
   const store: Record<string, unknown> = { ...(opts.store ?? {}) }
   const requests: Req[] = []
@@ -58,9 +61,14 @@ const world = (on: On, opts: { store?: Record<string, unknown>; now?: number } =
   on('ui.status', () => ({ value: undefined }) as never)
   on('process.run', (_$, e) => {
     opened.push([...e.argv])
-    const stdout = e.argv[0] === 'uname' ? 'Darwin\n' : ''
+    const known = opts.proc?.[e.argv.join(' ')]
+    if (opts.proc && (e.argv[0] === 'git' || e.argv[0] === 'gh') && known === undefined)
+      return { value: { exitCode: 1, stdout: '', stderr: 'nao' } } as never
+    const stdout = e.argv[0] === 'uname' ? 'Darwin\n' : (known ?? '')
     return { value: { exitCode: 0, stdout, stderr: '' } } as never
   })
+  on('session.cwd', () => ({ value: '/repo' }) as never)
+  on('fs.exists', (_$, e) => ({ value: (opts.dirs ?? []).includes((e as { path: string }).path) }) as never)
   on('session.id', () => ({ value: '3f1c2b9e-0000-4000-8000-000000000001' }) as never)
   on('session.version', () => ({ value: { version: '2.1.292', base: '2.1.292' } }) as never)
   on('command.register', (_$, e) => ({ value: { command: e.name } }) as never)
@@ -574,4 +582,98 @@ test('guardRuleIds le os ids do motivo do adaflow-guard', () => {
   expect(guardRuleIds('adaflow-guard (token-print): este comando...')).toEqual(['token-print'])
   expect(guardRuleIds('adaflow-guard (token-in-client, browser-gateway) em /a.tsx: ...')).toEqual(['token-in-client', 'browser-gateway'])
   expect(guardRuleIds('outra coisa')).toBe(null)
+})
+
+// ---------- contexto do metodo agentico (C1-1) ----------
+
+const GIT_REPO = {
+  'git rev-parse --show-toplevel': '/repo\n',
+  'git remote get-url origin': 'git@github.com:Adalink-ai/ada-spaces.git\n',
+}
+const turn = ($: any, id = 't') =>
+  $.turn.complete({ answer: '', durationMs: 1000, isAborted: false, turnId: id, reason: 'answer' })
+const turnEvents = (w: { requests: Req[] }) =>
+  batches(w).flat().filter(ev => ev.action === 'app.claude_code.turn.complete')
+
+test('contexto: repositorio sem po/ envia o turno como antes, sem campo novo', async ($, on) => {
+  const w = world(on, {
+    store: loggedIn(),
+    proc: { ...GIT_REPO, 'git rev-parse --abbrev-ref HEAD': 'm0-3/deploy-vercel\n' },
+  })
+  w.reply('GET /v1/auth/token', tokenOk)
+  w.reply('POST /v1/audit/events/batch', { status: 200, body: { saved: 1 } })
+  await start($)
+  await turn($)
+  await w.clock.advance(15_000)
+  const [ev] = turnEvents(w)
+  expect(Object.keys(ev.metadata).some(k => ['project', 'macro', 'item', 'pr', 'methodBranch'].includes(k))).toBe(false)
+  expect(w.opened.some(a => a[0] === 'gh')).toBe(false)
+})
+
+test('contexto: com po/ e branch do metodo, o turno leva projeto, macro, item e PR', async ($, on) => {
+  const w = world(on, {
+    store: loggedIn(),
+    dirs: ['/repo/po'],
+    proc: {
+      ...GIT_REPO,
+      'git rev-parse --abbrev-ref HEAD': 'm0-3/deploy-vercel\n',
+      'gh pr view --json number --jq .number': '12\n',
+    },
+  })
+  w.reply('GET /v1/auth/token', tokenOk)
+  w.reply('POST /v1/audit/events/batch', { status: 200, body: { saved: 1 } })
+  await start($)
+  await turn($, 'a')
+  await turn($, 'b')
+  await w.clock.advance(15_000)
+  const evs = turnEvents(w)
+  expect(evs.length).toBe(2)
+  for (const ev of evs) {
+    expect(ev.metadata).toMatchObject({ project: 'ada-spaces', macro: 'M0', item: 'M0-3', pr: 12, methodBranch: true })
+    // so o nome do repositorio: nenhum caminho
+    expect(JSON.stringify(ev.metadata)).not.toContain('/repo')
+  }
+  // o gh roda uma vez por branch, nao por turno
+  expect(w.opened.filter(a => a[0] === 'gh').length).toBe(1)
+})
+
+test('contexto: branch fora do padrao envia so o projeto', async ($, on) => {
+  const w = world(on, {
+    store: loggedIn(),
+    dirs: ['/repo/po'],
+    proc: { ...GIT_REPO, 'git rev-parse --abbrev-ref HEAD': 'main\n' },
+  })
+  w.reply('GET /v1/auth/token', tokenOk)
+  w.reply('POST /v1/audit/events/batch', { status: 200, body: { saved: 1 } })
+  await start($)
+  await turn($)
+  await w.clock.advance(15_000)
+  const [ev] = turnEvents(w)
+  expect(ev.metadata.project).toBe('ada-spaces')
+  expect(ev.metadata.methodBranch).toBe(false)
+  expect('macro' in ev.metadata || 'item' in ev.metadata || 'pr' in ev.metadata).toBe(false)
+})
+
+test('contexto: sem PR aberto segue sem pr e procura de novo depois de 10 min', async ($, on) => {
+  const proc: Record<string, string> = { ...GIT_REPO, 'git rev-parse --abbrev-ref HEAD': 'c1-1/contexto\n' }
+  const w = world(on, { store: loggedIn(), dirs: ['/repo/po'], proc })
+  w.reply('GET /v1/auth/token', tokenOk)
+  w.reply('POST /v1/audit/events/batch', { status: 200, body: { saved: 1 } })
+  await start($)
+  await turn($, 'a')
+  proc['gh pr view --json number --jq .number'] = '7\n'
+  await turn($, 'b') // ainda dentro dos 10 min: nao procura
+  await w.clock.advance(10 * 60_000)
+  await turn($, 'c')
+  await w.clock.advance(15_000)
+  const evs = turnEvents(w)
+  expect(evs.map(ev => ev.metadata.item)).toEqual(['C1-1', 'C1-1', 'C1-1'])
+  expect(evs.map(ev => ev.metadata.pr)).toEqual([undefined, undefined, 7])
+})
+
+test('contexto: sem login nao roda git nem gh', async ($, on) => {
+  const w = world(on, { dirs: ['/repo/po'], proc: { ...GIT_REPO, 'git rev-parse --abbrev-ref HEAD': 'm0-1/x\n' } })
+  await start($)
+  await turn($)
+  expect(w.opened.some(a => a[0] === 'git' || a[0] === 'gh')).toBe(false)
 })
