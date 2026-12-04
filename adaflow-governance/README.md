@@ -72,11 +72,29 @@ Eventos em lote (até 50) para `POST /v1/audit/events/batch`, com `app: "claude-
 
 Organização e usuário **não vão no corpo**: o servidor os tira da credencial.
 
+### Contexto do método agêntico (repositórios com `po/`)
+
+Num repositório que tem a pasta `po/` (Adalink Agentic PO), o `turn.complete` leva também o contexto do trabalho, para a Governança somar horas por macro e por PR:
+
+| Campo | De onde vem | Exemplo |
+|---|---|---|
+| `project` | nome do repositório no remoto `origin` (sem dono, sem caminho) | `ada-spaces` |
+| `macro`, `item` | branch no padrão `<macro>-<n>/<slug>` | `m0-3/deploy-vercel` → `M0`, `M0-3` |
+| `pr` | número do PR aberto da branch (`gh pr view`) | `12` |
+| `methodBranch` | se a branch segue o padrão | `true` |
+
+- Sem `po/`, o evento sai exatamente como antes.
+- Branch fora do padrão envia só `project` e `methodBranch: false`.
+- O `gh` roda uma vez por branch; sem PR, procura de novo a cada 10 minutos. Sem `gh` ou sem login nele, segue sem `pr`.
+- Continua sem sair caminho de arquivo, diretório, texto de prompt, resposta ou código.
+
+Método e métricas: PRD "método de desenvolvimento agêntico e a sua telemetria" (repositório privado `Adalink-ai/ada-spaces`, `docs/prds/metodo-agentico-e-telemetria.md`).
+
 ## O que NÃO é enviado
 
 - Texto do prompt, resposta do modelo, código, conteúdo de arquivos, comandos ou saída de ferramentas.
 - O motivo textual de uma recusa (só os ids das regras do `adaflow-guard`, como `token-in-client`).
-- Caminhos de arquivo, diretório do projeto, nome do repositório, variáveis de ambiente.
+- Caminhos de arquivo, diretório do projeto e variáveis de ambiente. O nome do repositório só sai em repositório com `po/` (acima).
 
 Os metadados passam por uma lista do que é aceito (números, booleanos, textos curtos) e ficam abaixo de 4 KB por evento.
 

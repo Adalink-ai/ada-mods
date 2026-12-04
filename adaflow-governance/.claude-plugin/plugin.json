@@ -1,7 +1,7 @@
 {
   "name": "adaflow-governance",
-  "version": "0.2.0",
-  "description": "Trilha de auditoria do Claude Code no Adaflow: /adaflow login [url-da-plataforma] (device flow, aceita private label) e envio em lote so de metadados (sessao, turno, ferramenta negada)",
+  "version": "0.3.0",
+  "description": "Trilha de auditoria do Claude Code no Adaflow: /adaflow login [url-da-plataforma] (device flow, aceita private label) e envio em lote so de metadados (sessao, turno, ferramenta negada), com projeto, macro, item e PR em repositorio com po/",
   "author": {
     "name": "Adalink"
   },
